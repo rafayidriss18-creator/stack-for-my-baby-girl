@@ -3,33 +3,32 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Our Endless Love - Tanisha</title>
+    <title>Building Our Love - Tanisha</title>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Montserrat:wght@400;700&display=swap');
         
-        body { margin: 0; background: #fff5f5; overflow: hidden; font-family: 'Montserrat', sans-serif; touch-action: none; }
+        body { margin: 0; background: #fffafa; overflow: hidden; font-family: 'Montserrat', sans-serif; touch-action: none; }
         
-        /* Fixed UI Header */
         #ui-header { 
-            position: absolute; top: 30px; width: 100%; text-align: center; z-index: 100; pointer-events: none; 
+            position: absolute; top: 40px; width: 100%; text-align: center; z-index: 100; pointer-events: none; 
         }
-        .title { font-family: 'Dancing Script', cursive; font-size: 2.8rem; color: #8b0000; margin: 0; }
-        .motto { font-size: 0.75rem; letter-spacing: 2px; color: #d68a8a; text-transform: uppercase; margin-top: 5px; font-weight: 700; }
+        .title { font-family: 'Dancing Script', cursive; font-size: 2.5rem; color: #8b0000; margin: 0; padding: 0 10px; }
+        .motto { font-size: 0.7rem; letter-spacing: 1.5px; color: #d68a8a; text-transform: uppercase; margin-top: 8px; font-weight: 700; }
         
-        /* Lowered Score Counter */
         #score-container {
-            position: absolute; top: 160px; width: 100%; text-align: center; z-index: 100; pointer-events: none;
+            position: absolute; top: 180px; width: 100%; text-align: center; z-index: 90; pointer-events: none;
         }
-        #score { font-size: 100px; font-weight: 700; color: rgba(139, 0, 0, 0.15); line-height: 1; }
+        #score { font-size: 110px; font-weight: 700; color: rgba(214, 138, 138, 0.15); line-height: 1; }
 
         #message { 
-            position: absolute; bottom: 15%; width: 100%; text-align: center; 
-            color: #8b0000; font-weight: 700; font-size: 1.4rem; opacity: 0; transition: 0.3s; z-index: 100;
+            position: absolute; bottom: 18%; width: 100%; text-align: center; 
+            color: #8b0000; font-weight: 700; font-size: 1.3rem; opacity: 0; transition: 0.3s; z-index: 100;
+            padding: 0 20px; box-sizing: border-box;
         }
 
         #instructions { 
-            position: absolute; bottom: 5%; width: 100%; text-align: center; 
-            color: #d68a8a; font-size: 0.9rem; font-weight: 700; z-index: 100;
+            position: absolute; bottom: 6%; width: 100%; text-align: center; 
+            color: #d68a8a; font-size: 0.85rem; font-weight: 700; z-index: 100; letter-spacing: 1px;
         }
     </style>
 </head>
@@ -43,24 +42,35 @@
         <div id="score">0</div>
     </div>
 
-    <div id="message">You're my everything!</div>
+    <div id="message">I love you!</div>
     <div id="instructions">TAP TO STACK OUR LOVE</div>
     <div id="game-container"></div>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r124/three.min.js"></script>
 
     <script>
-        const COLORS = [0xffb7c5, 0xfffacd, 0xffffff, 0x8b0000]; 
-        const BOX_HEIGHT = 1;
-        const INITIAL_SIZE = 5; // Larger blocks as requested
+        // Updated Color Palette: Shades of Pink and Golden/Warm Yellows
+        const COLORS = [
+            0xffc0cb, // Pink
+            0xff69b4, // Hot Pink
+            0xff1493, // Deep Pink
+            0xffd700, // Gold
+            0xffa500, // Orange-Yellow
+            0xff8c00, // Dark Orange
+            0xdb7093, // Pale Violet Red
+            0xee82ee  // Violet
+        ]; 
         
-        let scene, camera, renderer, base;
+        const BOX_HEIGHT = 1;
+        const INITIAL_SIZE = 5;
+        
+        let scene, camera, renderer;
         let stack = [];
         let gameStarted = false;
         let gameOver = false;
         let score = 0;
-        let speed = 0.12;
-        let range = 8; // How far the block travels before bouncing
+        let speed = 0.10; // Slightly decreased speed for smoother gameplay
+        let range = 8; 
 
         init();
 
@@ -74,7 +84,7 @@
 
             renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
             renderer.setSize(window.innerWidth, window.innerHeight);
-            renderer.setPixelRatio(window.devicePixelRatio);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); // Optimized for high-res screens
             document.getElementById('game-container').appendChild(renderer.domElement);
 
             scene.add(new THREE.AmbientLight(0xffffff, 0.8));
@@ -82,18 +92,16 @@
             light.position.set(10, 20, 10);
             scene.add(light);
 
-            // The Base
             addLayer(0, 0, INITIAL_SIZE, INITIAL_SIZE, 'static');
 
             window.addEventListener('pointerdown', handleInput);
-            window.addEventListener('keydown', (e) => { if(e.code === 'Space') handleInput(); });
             window.addEventListener('resize', onWindowResize);
             animate();
         }
 
         function addLayer(x, z, width, depth, direction) {
             const y = stack.length * BOX_HEIGHT;
-            const color = COLORS[stack.length % COLORS.length];
+            const color = COLORS[Math.floor(Math.random() * COLORS.length)];
             const mesh = new THREE.Mesh(
                 new THREE.BoxGeometry(width, BOX_HEIGHT, depth),
                 new THREE.MeshLambertMaterial({ color })
@@ -104,7 +112,7 @@
             stack.push({
                 mesh, width, depth, direction,
                 state: 'active',
-                moveDir: 1 // For bouncing logic
+                moveDir: 1 
             });
         }
 
@@ -132,7 +140,6 @@
             overlap = size - Math.abs(delta);
 
             if (overlap > 0) {
-                // Success - Snap and Cut
                 const newWidth = direction === 'x' ? overlap : top.width;
                 const newDepth = direction === 'z' ? overlap : top.depth;
                 const newX = direction === 'x' ? prev.mesh.position.x + delta / 2 : top.mesh.position.x;
@@ -149,7 +156,6 @@
                 document.getElementById('score').innerText = score;
                 triggerMessage();
                 
-                // Smooth Camera Rise
                 camera.position.y += BOX_HEIGHT;
                 createNewMovingLayer();
             } else {
@@ -160,25 +166,34 @@
         function createNewMovingLayer() {
             const prev = stack[stack.length - 1];
             const direction = stack.length % 2 === 0 ? 'z' : 'x';
-            // Start at the bounce limit
             const x = direction === 'x' ? -range : prev.mesh.position.x;
             const z = direction === 'z' ? -range : prev.mesh.position.z;
             addLayer(x, z, prev.width, prev.depth, direction);
         }
 
         function triggerMessage() {
-            const msgs = ["Perfect Match!", "Building Our Future", "My Starfish ✨", "Endless Love", "You're My Heart"];
-            if (score % 2 === 0) {
-                const m = document.getElementById('message');
-                m.innerText = msgs[Math.floor(Math.random() * msgs.length)];
-                m.style.opacity = 1;
-                setTimeout(() => m.style.opacity = 0, 800);
-            }
+            const msgs = [
+                "You're my love!", 
+                "You're my heart!", 
+                "I love you so much!", 
+                "You're amazing!", 
+                "You're incredible!",
+                "My Starfish ✨",
+                "Keep building, love!",
+                "Forever yours",
+                "You're doing great!",
+                "So proud of you!"
+            ];
+            
+            const m = document.getElementById('message');
+            m.innerText = msgs[Math.floor(Math.random() * msgs.length)];
+            m.style.opacity = 1;
+            setTimeout(() => { if(!gameOver) m.style.opacity = 0; }, 900);
         }
 
         function endGame() {
             gameOver = true;
-            document.getElementById('message').innerText = "Our love reached " + score + " levels! Tap to restart.";
+            document.getElementById('message').innerText = "Our love is " + score + " levels high! Tap to try again.";
             document.getElementById('message').style.opacity = 1;
         }
 
@@ -195,14 +210,13 @@
 
             if (gameStarted && !gameOver) {
                 const top = stack[stack.length - 1];
-                const moveSpeed = speed + (score * 0.005);
+                const moveSpeed = speed + (score * 0.003); // Slower speed scaling
                 const axis = top.direction;
 
-                // BOUNCING LOGIC
                 top.mesh.position[axis] += moveSpeed * top.moveDir;
 
                 if (Math.abs(top.mesh.position[axis]) > range) {
-                    top.moveDir *= -1; // Change direction
+                    top.moveDir *= -1;
                 }
             }
             renderer.render(scene, camera);
