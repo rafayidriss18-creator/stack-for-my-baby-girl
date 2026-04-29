@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stack for Tanisha</title>
+    <style>
+        body { margin: 0; background-color: #ffe4e1; overflow: hidden; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        #game-container { position: absolute; width: 100%; height: 100%; }
+        #ui { position: absolute; top: 20px; width: 100%; text-align: center; color: #8b0000; pointer-events: none; }
+        #score { font-size: 50px; font-weight: bold; }
+        #message { font-size: 20px; margin-top: 10px; opacity: 0; transition: opacity 0.5s; }
+        #instructions { position: absolute; bottom: 30px; width: 100%; text-align: center; color: #8b0000; font-size: 14px; }
+    </style>
+</head>
+<body>
+    <div id="ui">
+        <div id="score">0</div>
+        <div id="message">You're doing amazing!</div>
+    </div>
+    <div id="instructions">Tap or Space to Stack</div>
+    <div id="game-container"></div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/cannon.js/0.6.2/cannon.min.js"></script>
+
+    <script>
+        // Game Configuration with Tanisha's Favorite Colors
+        const COLORS = [0xffb7c5, 0xfffacd, 0xffffff, 0x8b0000]; // Pink, Yellow, White, Dark Red
+        let colorIndex = 0;
+
+        const world = new CANNON.World();
+        world.gravity.set(0, -10, 0);
+
+        const scene = new THREE.Scene();
+        const camera = new THREE.OrthographicCamera(
+            window.innerWidth / -20, window.innerWidth / 20,
+            window.innerHeight / 20, window.innerHeight / -20,
+            0.1, 1000
+        );
+        camera.position.set(10, 10, 10);
+        camera.lookAt(0, 0, 0);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.getElementById('game-container').appendChild(renderer.domElement);
+
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+        scene.add(ambientLight);
+        const directionalLight = new THREE.DirectionalLight(0xffffff, 0.6);
+        directionalLight.position.set(10, 20, 0);
+        scene.add(directionalLight);
+
+        let stack = [];
+        let overhangs = [];
+        const boxHeight = 1;
+        let gameStarted = false;
+        let gameOver = false;
+        let score = 0;
+
+        function addLayer(x, z, width, depth, direction) {
+            const color = COLORS[colorIndex % COLORS.length];
+            colorIndex++;
+
+            const mesh = new THREE.Mesh(
+                new THREE.BoxGeometry(width, boxHeight, depth),
+                new THREE.MeshLambertMaterial({ color })
+            );
+            mesh.position.set(x, (stack.length) * boxHeight, z);
+            scene.add(mesh);
+
+            const shape = new CANNON.Box(new CANNON.Vec3(width / 2, boxHeight / 2, depth / 2));
+            const body = new CANNON.Body({ mass: 0 });
+            body.position.set(x, (stack.length) * boxHeight, z);
+            body.addShape(shape);
+            world.addBody(body);
+
+            stack.push({ mesh, body, width, depth });
+        }
+
+        function addOverhang(x, z, width, depth) {
+            const mesh = new THREE.Mesh(
+                new THREE.BoxGeometry(width, boxHeight, depth),
+                new THREE.MeshLambertMaterial({ color: COLORS[(colorIndex - 1) % COLORS.length] })
+            );
+            mesh.position.set(x, (stack.length - 1) * boxHeight, z);
+            scene.add(mesh);
+
+            const body = new CANNON.Body({ mass: 5 });
+            body.position.set(x, (stack.length - 1) * boxHeight, z);
+            body.addShape(new CANNON.Box(new CANNON.Vec3(width / 2, boxHeight / 2, depth / 2)));
+            world.addBody(body);
+
+            overhangs.push({ mesh, body });
+        }
+
+        addLayer(0, 0, 5, 5); // Base
+
+        function startMovingLayer() {
+            const prev = stack[stack.length - 1];
+            const direction = stack.length % 2 === 0 ? 'x' : 'z';
+            const x = direction === 'x' ? -10 : prev.mesh.position.x;
+            const z = direction === 'z' ? -10 : prev.mesh.position.z;
+            
+            addLayer(x, z, prev.width, prev.depth, direction);
+        }
+
+        window.addEventListener('mousedown', handleAction);
+        window.addEventListener('touchstart', handleAction);
+        window.addEventListener('keydown', (e) => { if(e.code === 'Space') handleAction(); });
+
+        function handleAction() {
+            if (gameOver) return location.reload();
+            if (!gameStarted) {
+                gameStarted = true;
+                startMovingLayer();
+                return;
+            }
+
+            const topLayer = stack[stack.length - 1];
+            const prevLayer = stack[stack.length - 2];
+            const direction = (stack.length - 1) % 2 === 0 ? 'z' : 'x';
+
+            const delta = topLayer.mesh.position[direction] - prevLayer.mesh.position[direction];
+            const overhang = Math.abs(delta);
+            const size = direction === 'x' ? topLayer.width : topLayer.depth;
+            const overlap = size - overhang;
+
+            if (overlap > 0) {
+                const newWidth = direction === 'x' ? overlap : topLayer.width;
+                const newDepth = direction === 'z' ? overlap : topLayer.depth;
+
+                topLayer.width = newWidth;
+                topLayer.depth = newDepth;
+
+                topLayer.mesh.geometry.dispose();
+                topLayer.mesh.geometry = new THREE.BoxGeometry(newWidth, boxHeight, newDepth);
+                const shift = delta / 2;
+                topLayer.mesh.position[direction] -= shift;
+                topLayer.body.position[direction] -= shift;
+
+                // Create falling part
+                const overhangSize = overhang;
+                const overhangPos = topLayer.mesh.position[direction] + (overlap / 2 + overhangSize / 2) * Math.sign(delta);
+                
+                if (direction === 'x') {
+                    addOverhang(overhangPos, topLayer.mesh.position.z, overhangSize, topLayer.depth);
+                } else {
+                    addOverhang(topLayer.mesh.position.x, overhangPos, topLayer.width, overhangSize);
+                }
+
+                score++;
+                document.getElementById('score').innerText = score;
+                if(score % 5 === 0) {
+                    const msg = document.getElementById('message');
+                    msg.style.opacity = 1;
+                    setTimeout(() => msg.style.opacity = 0, 1500);
+                }
+
+                // Move camera up
+                camera.position.y += boxHeight;
+                startMovingLayer();
+            } else {
+                gameOver = true;
+                document.getElementById('message').innerText = "Keep going, I believe in you!";
+                document.getElementById('message').style.opacity = 1;
+                topLayer.body.mass = 5;
+                topLayer.body.updateMassProperties();
+            }
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            world.step(1/60);
+
+            if (gameStarted && !gameOver) {
+                const topLayer = stack[stack.length - 1];
+                const direction = (stack.length - 1) % 2 === 0 ? 'z' : 'x';
+                const speed = 0.15 + (score * 0.005);
+                topLayer.mesh.position[direction] += speed;
+                topLayer.body.position[direction] += speed;
+
+                if (topLayer.mesh.position[direction] > 10) {
+                    gameOver = true;
+                    document.getElementById('message').innerText = "Missed it! Tap to try again.";
+                    document.getElementById('message').style.opacity = 1;
+                }
+            }
+
+            // Sync physics to visual meshes
+            stack.forEach(obj => {
+                obj.mesh.position.copy(obj.body.position);
+                obj.mesh.quaternion.copy(obj.body.quaternion);
+            });
+            overhangs.forEach(obj => {
+                obj.mesh.position.copy(obj.body.position);
+                obj.mesh.quaternion.copy(obj.body.quaternion);
+            });
+
+            renderer.render(scene, camera);
+        }
+
+        animate();
+    </script>
+</body>
+</html>
